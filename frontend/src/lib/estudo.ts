@@ -229,6 +229,26 @@ export function pareceEmentaCorrida(texto: string, minimo = 220): boolean {
 	return texto.trim().length >= minimo && sugerirTopicos(texto).length > 1;
 }
 
+/**
+ * Junta os tópicos escolhidos num só, no lugar do primeiro deles e na ordem do
+ * edital, separados por ponto e vírgula — o separador que `sugerirTopicos` não
+ * divide de volta e que o vínculo dos mapas reconhece (um mapa do "Spring Boot"
+ * continua no "Framework Spring; Spring Boot"). Os outros ficam onde estavam.
+ */
+export function juntarTopicos(linhas: string[], escolhidos: number[]): string[] {
+	const juntar = new Set(escolhidos.filter((i) => i >= 0 && i < linhas.length));
+	if (juntar.size < 2) return linhas;
+
+	const primeiro = Math.min(...juntar);
+	const junto = linhas
+		.filter((_, i) => juntar.has(i))
+		.map((t) => t.trim().replace(/^[;\s]+|[;\s]+$/g, ''))
+		.filter(Boolean)
+		.join('; ');
+
+	return linhas.flatMap((t, i) => (i === primeiro ? [junto] : juntar.has(i) ? [] : [t]));
+}
+
 // ---------------------------------------------------------------------------
 // Naming a study plan
 //

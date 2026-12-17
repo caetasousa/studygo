@@ -372,7 +372,7 @@ func (s *MapaService) DoConcurso(ctx context.Context, usuarioID uuid.UUID, concu
 			mapas = append(mapas, MapaDaMateria{
 				Resumo:         v.Mapa,
 				MateriaInteira: len(v.Temas) == 0,
-				Temas:          vivos(v.Temas, d.Temas),
+				Temas:          mapa.TemasVivos(v.Temas, d.Temas),
 			})
 		}
 
@@ -421,19 +421,6 @@ func (s *MapaService) Vincular(
 	}
 
 	return s.mapas.Vincular(ctx, disciplinaID, resumo.ID, escolhidos)
-}
-
-// vivos são os tópicos do vínculo que a ementa ainda tem, na ordem dela.
-func vivos(doVinculo, daMateria []string) []string {
-	out := []string{}
-
-	for _, t := range daMateria {
-		if slices.Contains(doVinculo, t) {
-			out = append(out, t)
-		}
-	}
-
-	return out
 }
 
 func (s *MapaService) concursoDoDono(ctx context.Context, usuarioID uuid.UUID, slug string) (concurso.Concurso, error) {

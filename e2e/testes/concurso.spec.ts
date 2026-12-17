@@ -119,6 +119,72 @@ test.describe('concurso', () => {
 		await expect(ementa).toContainText('Regência');
 	});
 
+	test('[B11] juntar tópicos vale só ao salvar, na ordem do edital, e o mapa do tópico juntado continua nele', async ({ page, api, conta }) => {
+		const slug = await api.concurso('Juntar E2E', [
+			{ nome: 'Desenvolvimento', codigo: 'DEV', bloco: 'esp', questoes: 10, temas: ['Java', 'Framework Spring', 'Spring Cloud', 'Spring Boot', 'Docker'] },
+			{ nome: 'Língua Portuguesa', codigo: 'LP', bloco: 'ger', questoes: 10, temas: ['Crase'] }
+		]);
+		const boot = '# Spring Boot\nslug: spring-boot-b11\nreconhecer: Spring Boot\n\n- Starters\n  - Auto-configuração\n';
+		const auth = { Authorization: `Bearer ${conta.token}` };
+		const importou = await page.request.post('/api/mapas', { headers: auth, data: { texto: boot, concurso: slug } });
+		expect(importou.status(), await importou.text()).toBe(201);
+		const temasDoMapa = async () => {
+			const res = await page.request.get(`/api/concursos/${slug}/mapas`, { headers: auth });
+			const dev = (await res.json()).disciplinas.find((d: { codigo: string }) => d.codigo === 'DEV');
+			return dev.mapas.find((m: { slug: string }) => m.slug === 'spring-boot-b11')?.temas;
+		};
+		expect(await temasDoMapa()).toEqual(['Spring Boot']);
+
+		await page.goto(`/concursos/${slug}/editar`);
+		const nomes = page.getByLabel('Disciplina *');
+		await expect(nomes.first()).not.toHaveValue('');
+		const dev = await nomes.evaluateAll((els) => els.findIndex((e) => (e as HTMLInputElement).value === 'Desenvolvimento'));
+		await page.getByText('Temas, fontes e links (opcional)').nth(dev).click();
+		const topicos = page.getByLabel('Tópicos — um por linha').nth(dev);
+		const original = 'Java\nFramework Spring\nSpring Cloud\nSpring Boot\nDocker';
+		await expect(topicos).toHaveValue(original);
+
+		const dialogo = page.getByRole('dialog', { name: 'Juntar tópicos' });
+		const marcar = async (...nomes: string[]) => {
+			for (const n of nomes) await dialogo.getByRole('checkbox', { name: n, exact: true }).check();
+		};
+
+		// Cancelar desiste de tudo, até do que já tinha sido juntado no diálogo.
+		await page.getByRole('button', { name: 'Juntar tópicos…' }).click();
+		await marcar('Spring Boot', 'Framework Spring');
+		await dialogo.getByRole('button', { name: 'Juntar 2 tópicos' }).click();
+		await dialogo.getByRole('button', { name: 'Cancelar' }).click();
+		await expect(dialogo).toBeHidden();
+		await expect(topicos).toHaveValue(original);
+
+		// Marcados fora da ordem, o tópico juntado sai na ordem do edital, no lugar do primeiro.
+		await page.getByRole('button', { name: 'Juntar tópicos…' }).click();
+		await marcar('Spring Boot', 'Spring Cloud', 'Framework Spring');
+		await dialogo.getByRole('button', { name: 'Juntar 3 tópicos' }).click();
+		await expect(dialogo.getByRole('checkbox')).toHaveCount(3);
+		await dialogo.getByRole('button', { name: 'Usar 3 tópicos' }).click();
+		const juntado = 'Framework Spring; Spring Cloud; Spring Boot';
+		await expect(topicos).toHaveValue(`Java\n${juntado}\nDocker`);
+
+		// Sem salvar, nada foi gravado.
+		const semSalvar = await api.unicoConcurso();
+		expect(semSalvar.dados.disciplinas.find((d: { codigo: string }) => d.codigo === 'DEV').temas).toHaveLength(5);
+
+		await page.getByRole('button', { name: /salvar/i }).click();
+		await expect(page).not.toHaveURL(/\/editar$/);
+
+		const salvo = await api.unicoConcurso();
+		expect(salvo.dados.disciplinas.find((d: { codigo: string }) => d.codigo === 'DEV').temas).toEqual(['Java', juntado, 'Docker']);
+
+		await page.goto('/conteudo');
+		const main = page.locator('main');
+		await expect(main.locator('h4', { hasText: 'Desenvolvimento' })).toContainText('3 tópicos');
+		await expect(main.locator('ol.topicos li', { hasText: 'Framework Spring' })).toHaveText(new RegExp(`^\\d+\\.2\\s*${juntado}\\s*$`));
+
+		// O mapa do "Spring Boot" agora está no tópico que o contém.
+		expect(await temasDoMapa()).toEqual([juntado]);
+	});
+
 	test('[B6] as datas do edital aparecem e "cumprido" fica gravado', async ({ page, api }) => {
 		await api.concurso('Datas E2E', undefined, {
 			marcos: [

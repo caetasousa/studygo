@@ -1,6 +1,6 @@
 <script lang="ts">
 	import IconButton from '$lib/components/IconButton.svelte';
-	import { PESO_PADRAO, pareceEmentaCorrida, sugerirTopicos  } from '$lib/estudo';
+	import { PESO_PADRAO, juntarTopicos, pareceEmentaCorrida, sugerirTopicos } from '$lib/estudo';
 	import NavIcon from './NavIcon.svelte';
 	import { sintetizarConteudo } from '$lib/conteudo';
 	import { api, type FonteEdital } from '$lib/api';
@@ -207,6 +207,35 @@
 		const limpo = divisao.linhas.map((l) => l.trim()).filter(Boolean);
 		if (limpo.length > 0) discs[divisao.disc].temasTexto = limpo.join('\n');
 		divisao = null;
+	}
+
+	// --- juntar tópicos que o edital separou demais ---
+	// O inverso da divisão: "Spring Boot", "Spring Cloud" e "Eureka" viram um
+	// tópico só, para o cronograma não gastar um dia em cada. Como lá, a junção
+	// vale para o formulário e só chega ao banco quando o concurso é salvo.
+	let juncao = $state<{ disc: number; linhas: string[]; escolhidos: number[] } | null>(null);
+
+	const linhasDe = (texto: string) => texto.split('\n').map((l) => l.trim()).filter(Boolean);
+
+	function abrirJuncao(i: number) {
+		juncao = { disc: i, linhas: linhasDe(discs[i].temasTexto), escolhidos: [] };
+	}
+
+	function escolherParaJuntar(idx: number, sim: boolean) {
+		if (!juncao) return;
+		const resto = juncao.escolhidos.filter((n) => n !== idx);
+		juncao = { ...juncao, escolhidos: sim ? [...resto, idx] : resto };
+	}
+
+	function juntarEscolhidos() {
+		if (!juncao) return;
+		juncao = { ...juncao, linhas: juntarTopicos(juncao.linhas, juncao.escolhidos), escolhidos: [] };
+	}
+
+	function aplicarJuncao() {
+		if (!juncao) return;
+		discs[juncao.disc].temasTexto = juncao.linhas.join('\n');
+		juncao = null;
 	}
 
 	function addDisc() {
@@ -527,6 +556,13 @@
 											</button>
 										</p>
 									{/if}
+									{#if linhasDe(d.temasTexto).length > 1}
+										<p class="dica-dividir">
+											<button type="button" class="btn" onclick={() => abrirJuncao(i)}>
+												Juntar tópicos…
+											</button>
+										</p>
+									{/if}
 								</div>
 								<div class="field" style="flex:1 1 320px">
 									<label for="cf-d{i}-fontes">Leis / materiais — "título | link" por linha</label>
@@ -587,7 +623,9 @@
 
 <svelte:window
 	onkeydown={(e) => {
-		if (e.key === 'Escape' && divisao) divisao = null;
+		if (e.key !== 'Escape') return;
+		divisao = null;
+		juncao = null;
 	}}
 />
 
@@ -633,6 +671,58 @@
 				<button type="button" class="btn" onclick={() => (divisao = null)}>Cancelar</button>
 				<button type="button" class="btn primary" onclick={aplicarDivisao}>
 					Usar {divisao.linhas.filter((l) => l.trim()).length} tópicos
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if juncao}
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<div
+		class="dlg-fundo"
+		role="presentation"
+		onclick={(e) => {
+			if (e.target === e.currentTarget) juncao = null;
+		}}
+	>
+		<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlg-jun-t">
+			<h2 id="dlg-jun-t" class="sec" style="margin-top:0">Juntar tópicos</h2>
+			<p class="page-sub" style="margin-top:0">
+				Marque os tópicos que são um assunto só e junte-os: viram um tópico, no lugar do
+				primeiro, separados por ponto e vírgula. Dá para juntar mais de um grupo. Nada é
+				alterado até você salvar o concurso.
+			</p>
+
+			<ol class="dlg-linhas">
+				{#each juncao.linhas as linha, idx (`${idx}:${linha}`)}
+					<li class="jun">
+						<span class="dlg-num">{idx + 1}</span>
+						<label>
+							<input
+								type="checkbox"
+								checked={juncao.escolhidos.includes(idx)}
+								onchange={(e) => escolherParaJuntar(idx, e.currentTarget.checked)}
+							/>
+							{linha}
+						</label>
+					</li>
+				{/each}
+			</ol>
+
+			<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+				<button
+					type="button"
+					class="btn"
+					disabled={juncao.escolhidos.length < 2}
+					onclick={juntarEscolhidos}
+				>
+					Juntar {juncao.escolhidos.length < 2 ? 'os marcados' : `${juncao.escolhidos.length} tópicos`}
+				</button>
+				<span style="flex:1"></span>
+				<button type="button" class="btn" onclick={() => (juncao = null)}>Cancelar</button>
+				<button type="button" class="btn primary" onclick={aplicarJuncao}>
+					Usar {juncao.linhas.length} tópicos
 				</button>
 			</div>
 		</div>
@@ -699,5 +789,19 @@
 	}
 	.dlg-linhas input {
 		width: 100%;
+	}
+	.dlg-linhas li.jun {
+		grid-template-columns: 2em minmax(0, 1fr);
+	}
+	.jun label {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		cursor: pointer;
+		line-height: 1.45;
+	}
+	.jun input {
+		width: auto;
+		flex: none;
 	}
 </style>

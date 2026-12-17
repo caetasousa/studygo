@@ -99,3 +99,37 @@ func TestTemaCorrespondente_NaEmentaCortadaDeOutroJeito(t *testing.T) {
 		}
 	}
 }
+
+// Os tópicos do vínculo que a ementa ainda tem. Como pode quebrar (B11):
+//   - juntar "Spring Boot" com outros tópicos num só ("Framework Spring; Spring
+//     Boot") solta o mapa que estava ligado a ele;
+//   - um tópico que só contém o texto de outro ("APIs REST e JSON Web Tokens")
+//     herda o mapa de "JSON", que foi apagado — juntar é por ponto e vírgula, e
+//     só a parte inteira conta;
+//   - o tópico juntado aparece duas vezes quando o mapa cobria dois dos que
+//     foram juntados, ou a ordem do vínculo embaralha a da ementa.
+
+func TestTemasVivos_OTopicoJuntadoContinuaComOMapa(t *testing.T) {
+	daMateria := []string{"Java", "Framework Spring; Spring Cloud; Spring Boot", "Docker"}
+
+	got := TemasVivos([]string{"Docker", "spring boot", "Spring Cloud"}, daMateria)
+	want := []string{daMateria[1], "Docker"}
+
+	if !slices.Equal(got, want) {
+		t.Fatalf("TemasVivos = %q, quer %q", got, want)
+	}
+}
+
+func TestTemasVivos_SoAParteInteiraDoTopicoJuntado(t *testing.T) {
+	daMateria := []string{"APIs REST, OpenAPI/Swagger e JSON Web Tokens (JWT)", "Banco de dados; PostgreSQL"}
+
+	if got := TemasVivos([]string{"JSON", "Postgre"}, daMateria); len(got) != 0 {
+		t.Fatalf("nenhum dos dois é parte inteira de um tópico; veio %q", got)
+	}
+}
+
+func TestTemasVivos_OTopicoQueSaiuDaEmenta(t *testing.T) {
+	if got := TemasVivos([]string{"Redes"}, []string{"Java"}); len(got) != 0 {
+		t.Fatalf("o tópico apagado não vale mais; veio %q", got)
+	}
+}

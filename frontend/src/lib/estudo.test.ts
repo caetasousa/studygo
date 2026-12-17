@@ -7,6 +7,7 @@ import {
 	valoresIniciais,
 	valoresInvalidos,
 	iniciaisPlano,
+	juntarTopicos,
 	pareceEmentaCorrida,
 	planoCorresponde,
 	rotuloPlano,
@@ -263,5 +264,42 @@ describe('tempo de estudo', () => {
 		expect(fmtDuracao(60)).toBe('1h');
 		expect(fmtDuracao(90)).toBe('1h30');
 		expect(fmtDuracao(125)).toBe('2h05');
+	});
+});
+
+// Juntar tópicos na edição do concurso (B11). Como pode quebrar: um tópico se
+// perde ou se repete; os que não foram escolhidos saem da ordem do edital; os
+// juntados grudam sem separador ("Spring BootDocker"); a ordem da escolha (e
+// não a do edital) decide a ordem dentro do tópico juntado.
+describe('juntarTopicos', () => {
+	const PDPJ = ['Java', 'Framework Spring', 'Spring Cloud', 'Spring Boot', 'Docker'];
+
+	it('junta os escolhidos no lugar do primeiro, separados por ponto e vírgula', () => {
+		expect(juntarTopicos(PDPJ, [3, 1, 2])).toEqual([
+			'Java',
+			'Framework Spring; Spring Cloud; Spring Boot',
+			'Docker'
+		]);
+	});
+
+	it('junta tópicos que não estão lado a lado sem mexer nos do meio', () => {
+		expect(juntarTopicos(PDPJ, [0, 4])).toEqual([
+			'Java; Docker',
+			'Framework Spring',
+			'Spring Cloud',
+			'Spring Boot'
+		]);
+	});
+
+	it('ignora espaço e ponto e vírgula soltos nas pontas, e índice repetido ou fora da lista', () => {
+		expect(juntarTopicos([' Java; ', 'Spring;', 'Docker'], [1, 0, 0, 9])).toEqual([
+			'Java; Spring',
+			'Docker'
+		]);
+	});
+
+	it('com menos de dois escolhidos, devolve a lista como estava', () => {
+		expect(juntarTopicos(PDPJ, [2])).toEqual(PDPJ);
+		expect(juntarTopicos(PDPJ, [])).toEqual(PDPJ);
 	});
 });

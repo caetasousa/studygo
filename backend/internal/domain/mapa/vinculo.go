@@ -99,3 +99,31 @@ func TemaCorrespondente(tema string, daMateria []string) (string, bool) {
 
 	return "", false
 }
+
+// TemasVivos são os tópicos do vínculo que a ementa ainda tem, na ordem dela.
+//
+// Juntar tópicos na edição do concurso troca "Spring Boot" por "Framework
+// Spring; Spring Boot", e o vínculo guardado pelo texto perderia o mapa. Por
+// isso um tópico da ementa vale também quando uma das partes dele, separadas
+// por ponto e vírgula como a junção as deixa, é um tópico do vínculo. Só a
+// parte inteira: um tópico que apenas contém a palavra ("JSON Web Tokens") não
+// herda o mapa de um tópico que saiu ("JSON").
+func TemasVivos(doVinculo, daMateria []string) []string {
+	quer := map[string]bool{}
+	for _, t := range doVinculo {
+		quer[dobrar(t)] = true
+	}
+
+	out := []string{}
+
+	for _, t := range daMateria {
+		if slices.ContainsFunc(append([]string{t}, strings.Split(t, ";")...), func(parte string) bool {
+			d := dobrar(parte)
+			return d != "" && quer[d]
+		}) {
+			out = append(out, t)
+		}
+	}
+
+	return out
+}

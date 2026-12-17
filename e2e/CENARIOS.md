@@ -35,6 +35,7 @@ um banco vazio. Nada aqui toca no banco de quem desenvolve.
 | B8 | excluir o concurso não pede confirmação, ou cancelar exclui mesmo assim | perda de dados por um clique |
 | B9 | a análise do edital sem nenhum cargo trava ou esconde o caminho manual | usuário sem como cadastrar |
 | B10 | o assistente do edital perde pelo caminho o que foi lido — cargo, disciplinas, tópicos ou datas | o usuário revisa uma coisa e o plano nasce outra |
+| B11 | juntar tópicos na edição do concurso perde ou repete um tópico, tira os outros da ordem do edital, junta sem os separar ("Spring BootDocker"), grava sem o usuário salvar (ou grava mesmo depois de cancelar), ou solta o mapa mental que estava ligado a um dos tópicos juntados | o tópico some da ementa ou aparece duas vezes; desisto e a mudança fica; o mapa do tópico deixa de aparecer |
 
 ## C. Estudo do dia
 
